@@ -187,6 +187,69 @@ After flashing:
 4. Test wake word detection.
 5. Speak to the device and verify audio playback, display output, and device actions.
 
+## Board-to-Web / Server Voice Communication
+
+The firmware already contains the code needed for the development board to talk with a web/server-side voice service. In this project, "web communication" mainly means that the ESP32 device connects to a Xiaozhi-compatible backend over WebSocket or MQTT + UDP. A browser/web app can then talk to the same backend, while the board exchanges audio, text events, MCP commands, camera results, and sensor data through the protocol layer.
+
+### Communication Flow
+
+```text
+Development board
+  microphone / speaker / camera / sensors
+        ↓
+main/application.cc
+  opens the audio channel and moves audio packets
+        ↓
+main/protocols/protocol.h
+  shared protocol interface and audio packet format
+        ↓
+main/protocols/websocket_protocol.cc
+  WebSocket audio + JSON control channel
+        ↓
+Xiaozhi-compatible web/server backend
+        ↓
+Browser page / web console / AI service
+```
+
+### Key Code Locations
+
+| Purpose | File | What it does |
+| --- | --- | --- |
+| Select WebSocket or MQTT protocol | `main/application.cc` | `Application::InitializeProtocol()` chooses `MqttProtocol` or `WebsocketProtocol` according to OTA/server config. |
+| Send microphone audio to server | `main/application.cc` | The main loop pops packets from `audio_service_` and calls `protocol_->SendAudio(...)`. |
+| Receive server audio reply | `main/application.cc` | `protocol_->OnIncomingAudio(...)` sends received audio packets into the decode/playback queue. |
+| Shared packet and control interface | `main/protocols/protocol.h` / `main/protocols/protocol.cc` | Defines `AudioStreamPacket`, listen-state messages, MCP messages, abort messages, and the base `Protocol` API. |
+| WebSocket voice channel | `main/protocols/websocket_protocol.cc` | Connects to the WebSocket URL, sends `hello`, sends OPUS binary audio, receives OPUS binary audio, and parses JSON control messages. |
+| MQTT + UDP voice channel | `main/protocols/mqtt_protocol.cc` | Uses MQTT for control messages and encrypted UDP packets for OPUS audio streaming. |
+| Server config download | `main/ota.cc` | Reads `mqtt` and `websocket` sections from OTA/server JSON and stores the connection settings. |
+| MCP device control | `main/mcp_server.cc` | Exposes device tools such as camera capture and other hardware actions to the server/AI side. |
+| Seeed board audio/camera entry | `main/boards/seeed/xiao-esp32s3-sense/xiao_esp32s3_sense_board.cc` | Provides microphone, speaker, display, camera, and power behavior for the custom board. |
+| Seeed sensor and report logic | `main/boards/seeed/xiao-esp32s3-sense/sensor_hub.cc` | Reads PIR/HCHO/BME680 data and can report environment data or expose sensor information through MCP tools. |
+| Protocol documentation | `docs/websocket.md`, `docs/mqtt-udp.md`, `docs/mcp-protocol.md` | Documents the server-side protocol expected by the board. |
+
+### WebSocket Voice Channel Details
+
+`main/protocols/websocket_protocol.cc` is the most direct place to see board-to-web/server voice communication:
+
+- `OpenAudioChannel()` reads the WebSocket URL and token from settings.
+- It sets headers such as `Authorization`, `Protocol-Version`, `Device-Id`, and `Client-Id`.
+- It sends a `hello` JSON message declaring `transport: websocket` and OPUS audio parameters.
+- `SendAudio(...)` sends microphone OPUS frames as binary WebSocket data.
+- `OnData(...)` receives binary OPUS audio replies and JSON control messages from the server.
+- `ParseServerHello(...)` reads server audio parameters such as sample rate and frame duration.
+
+### What a Web Page Needs
+
+To make a browser page communicate with this board, the web page should normally connect to the same backend service, not directly to the ESP32. The backend is responsible for:
+
+1. Accepting the ESP32 WebSocket or MQTT + UDP connection.
+2. Accepting the browser/web page connection.
+3. Relaying or processing audio/text messages.
+4. Running ASR, LLM, and TTS services.
+5. Sending OPUS audio or JSON/MCP commands back to the board.
+
+For the WebSocket protocol expected by the board, see `docs/websocket.md`.
+
 ## Customization
 
 You can customize:

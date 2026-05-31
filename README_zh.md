@@ -187,9 +187,73 @@ Ctrl + ]
 4. 测试唤醒词。
 5. 对设备说话，确认语音播放、屏幕显示和设备动作是否正常。
 
+## 开发板和网页 / 服务器通话的实现位置
+
+本固件已经包含开发板与网页/服务器侧语音服务通话所需的核心代码。这里说的“网页通话”主要是指 ESP32 开发板通过 WebSocket 或 MQTT + UDP 接入兼容 Xiaozhi 协议的后端服务；浏览器网页也连接同一个后端服务。后端负责转发或处理音频、文本、MCP 指令、摄像头结果和传感器数据。
+
+### 通话链路
+
+```text
+开发板
+  麦克风 / 扬声器 / 摄像头 / 传感器
+        ↓
+main/application.cc
+  打开音频通道并转发音频包
+        ↓
+main/protocols/protocol.h
+  协议接口和音频包格式
+        ↓
+main/protocols/websocket_protocol.cc
+  WebSocket 音频 + JSON 控制通道
+        ↓
+兼容 Xiaozhi 协议的网页/服务器后端
+        ↓
+浏览器网页 / Web 控制台 / AI 服务
+```
+
+### 关键代码位置
+
+| 作用 | 文件 | 说明 |
+| --- | --- | --- |
+| 选择 WebSocket 或 MQTT 协议 | `main/application.cc` | `Application::InitializeProtocol()` 会根据 OTA/服务器配置选择 `MqttProtocol` 或 `WebsocketProtocol`。 |
+| 发送麦克风音频到服务器 | `main/application.cc` | 主循环从 `audio_service_` 取出音频包，然后调用 `protocol_->SendAudio(...)` 发送。 |
+| 接收服务器语音回复 | `main/application.cc` | `protocol_->OnIncomingAudio(...)` 把收到的音频包放入解码/播放队列。 |
+| 通用音频包和控制接口 | `main/protocols/protocol.h` / `main/protocols/protocol.cc` | 定义 `AudioStreamPacket`、监听状态消息、MCP 消息、打断消息和基础 `Protocol` 接口。 |
+| WebSocket 语音通道 | `main/protocols/websocket_protocol.cc` | 连接 WebSocket 地址，发送 `hello`，发送 OPUS 二进制音频，接收 OPUS 二进制音频和 JSON 控制消息。 |
+| MQTT + UDP 语音通道 | `main/protocols/mqtt_protocol.cc` | MQTT 负责控制消息，UDP 负责加密 OPUS 音频流。 |
+| 服务器连接配置下发 | `main/ota.cc` | 从 OTA/服务器 JSON 中读取 `mqtt` 和 `websocket` 配置，并保存连接参数。 |
+| MCP 设备控制 | `main/mcp_server.cc` | 向服务器/AI 侧暴露设备工具，例如摄像头拍照和其他硬件动作。 |
+| Seeed 板子音频/摄像头入口 | `main/boards/seeed/xiao-esp32s3-sense/xiao_esp32s3_sense_board.cc` | 提供自定义板子的麦克风、扬声器、显示屏、摄像头和电源策略。 |
+| Seeed 传感器和上报逻辑 | `main/boards/seeed/xiao-esp32s3-sense/sensor_hub.cc` | 读取 PIR/HCHO/BME680 数据，可进行环境数据上报，也可通过 MCP 工具暴露传感器信息。 |
+| 协议文档 | `docs/websocket_zh.md`、`docs/mqtt-udp_zh.md`、`docs/mcp-protocol_zh.md` | 说明开发板期望的服务器通信协议。 |
+
+### WebSocket 通话代码重点
+
+`main/protocols/websocket_protocol.cc` 是最直接体现开发板与网页/服务器语音通话的文件：
+
+- `OpenAudioChannel()` 从设置中读取 WebSocket URL 和 token。
+- 设置 `Authorization`、`Protocol-Version`、`Device-Id`、`Client-Id` 等请求头。
+- 发送 `hello` JSON，声明 `transport: websocket` 和 OPUS 音频参数。
+- `SendAudio(...)` 把麦克风 OPUS 帧作为 WebSocket 二进制数据发送出去。
+- `OnData(...)` 接收服务器返回的 OPUS 二进制音频和 JSON 控制消息。
+- `ParseServerHello(...)` 读取服务器返回的采样率、帧时长等音频参数。
+
+### 网页端需要做什么
+
+如果要实现“网页和开发板通话”，通常不是让网页直接连 ESP32，而是让网页和 ESP32 都连接同一个后端服务。后端负责：
+
+1. 接收 ESP32 的 WebSocket 或 MQTT + UDP 连接。
+2. 接收浏览器网页连接。
+3. 转发或处理音频/文本消息。
+4. 接入 ASR、LLM、TTS 服务。
+5. 把 OPUS 音频或 JSON/MCP 指令发回开发板。
+
+开发板期望的 WebSocket 协议见 `docs/websocket_zh.md`。
+
 ## 自定义内容
 
 可以根据硬件和需求自定义：
+
 
 - 开发板引脚映射
 - 音频 Codec 配置

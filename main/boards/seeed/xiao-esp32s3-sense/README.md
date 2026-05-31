@@ -98,6 +98,40 @@ idf.py -p COM3 flash monitor
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
+## Board-to-Web / Server Communication Code
+
+This board profile connects to the common Xiaozhi communication stack through the `Board` interface.
+
+Important implementation points:
+
+| Purpose | File | Notes |
+| --- | --- | --- |
+| Board registration | `xiao_esp32s3_sense_board.cc` | `DECLARE_BOARD(XiaoEsp32s3SenseBoard)` registers this board profile. |
+| Microphone and speaker | `xiao_esp32s3_sense_board.cc` | `GetAudioCodec()` returns `NoAudioCodecSimplexPdm`, using the onboard PDM microphone and MAX98357A speaker pins. |
+| Camera access | `xiao_esp32s3_sense_board.cc` | `GetCamera()` exposes the OV2640 camera to the common MCP camera tool. |
+| Sensor data | `sensor_hub.cc` / `sensor_hub.h` | Reads PIR, HCHO, chip temperature, and optional BME680 data. |
+| MCP sensor tools | `sensor_hub.cc` | `RegisterMcpTools()` exposes sensor information to the AI/server side. |
+| Common voice channel | `../../protocols/websocket_protocol.cc` | Sends and receives OPUS audio through WebSocket. |
+| Common protocol interface | `../../protocols/protocol.h` | Defines `AudioStreamPacket` and listen/MCP control messages. |
+| Application routing | `../../application.cc` | Moves audio packets between `audio_service_` and the selected protocol. |
+
+For a browser/web page scenario, this board does not normally talk directly to the browser. The board connects to a Xiaozhi-compatible backend through WebSocket or MQTT + UDP, and the browser page connects to the same backend.
+
+```text
+XIAO ESP32S3 Sense
+  mic / speaker / camera / sensors
+        ↓
+xiao_esp32s3_sense_board.cc
+        ↓
+application.cc + websocket_protocol.cc
+        ↓
+Xiaozhi-compatible backend
+        ↓
+Browser page / web console / AI service
+```
+
+See the root `README.md` or `README_zh.md` for the full code map.
+
 ## Optional Server Configuration
 
 The public repository keeps report and vision URLs empty by default.
