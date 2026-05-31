@@ -63,17 +63,28 @@ protected:
 
 class DisplayLockGuard {
 public:
-    DisplayLockGuard(Display *display) : display_(display) {
-        if (!display_->Lock(30000)) {
-            ESP_LOGE("Display", "Failed to lock display");
+    DisplayLockGuard(Display *display, int timeout_ms = 120) : display_(display), locked_(false) {
+        locked_ = display_->Lock(timeout_ms);
+        if (!locked_) {
+            const int64_t now_us = esp_timer_get_time();
+            static int64_t last_log_us = 0;
+            // Keep logs visible but avoid flooding when the display backend is unavailable.
+            if (now_us - last_log_us > 5 * 1000 * 1000LL) {
+                last_log_us = now_us;
+                ESP_LOGW("Display", "Failed to lock display (timeout=%d ms)", timeout_ms);
+            }
         }
     }
     ~DisplayLockGuard() {
-        display_->Unlock();
+        if (locked_) {
+            display_->Unlock();
+        }
     }
+    inline bool IsLocked() const { return locked_; }
 
 private:
     Display *display_;
+    bool locked_;
 };
 
 class NoDisplay : public Display {

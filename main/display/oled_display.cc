@@ -62,7 +62,7 @@ OledDisplay::OledDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_handl
             .mirror_y = mirror_y,
         },
         .flags = {
-            .buff_dma = 1,
+            .buff_dma = 0,
             .buff_spiram = 0,
             .sw_rotate = 0,
             .full_refresh = 0,
@@ -145,6 +145,9 @@ void OledDisplay::Unlock() {
 
 void OledDisplay::SetChatMessage(const char* role, const char* content) {
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return;
+    }
     if (chat_message_label_ == nullptr) {
         return;
     }
@@ -167,6 +170,9 @@ void OledDisplay::SetChatMessage(const char* role, const char* content) {
 
 void OledDisplay::SetupUI_128x64() {
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return;
+    }
 
     auto lvgl_theme = static_cast<LvglTheme*>(current_theme_);
     auto text_font = lvgl_theme->text_font()->font();
@@ -299,6 +305,9 @@ void OledDisplay::SetupUI_128x64() {
 
 void OledDisplay::SetupUI_128x32() {
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return;
+    }
 
     auto lvgl_theme = static_cast<LvglTheme*>(current_theme_);
     auto text_font = lvgl_theme->text_font()->font();
@@ -387,6 +396,9 @@ void OledDisplay::SetupUI_128x32() {
 void OledDisplay::SetEmotion(const char* emotion) {
     const char* utf8 = font_awesome_get_utf8(emotion);
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return;
+    }
     if (emotion_label_ == nullptr) {
         return;
     }
@@ -399,6 +411,9 @@ void OledDisplay::SetEmotion(const char* emotion) {
 
 void OledDisplay::SetTheme(Theme* theme) {
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return;
+    }
 
     auto lvgl_theme = static_cast<LvglTheme*>(theme);
     auto text_font = lvgl_theme->text_font()->font();

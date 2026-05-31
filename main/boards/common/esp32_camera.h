@@ -33,7 +33,7 @@ private:
 
 public:
     Esp32Camera(const camera_config_t &config);
-    ~Esp32Camera();
+    virtual ~Esp32Camera();
 
     virtual void SetExplainUrl(const std::string &url, const std::string &token) override;
     virtual bool Capture() override;

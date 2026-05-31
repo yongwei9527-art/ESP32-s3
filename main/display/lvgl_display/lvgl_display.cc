@@ -21,6 +21,9 @@ LvglDisplay::LvglDisplay() {
         .callback = [](void *arg) {
             LvglDisplay *display = static_cast<LvglDisplay*>(arg);
             DisplayLockGuard lock(display);
+            if (!lock.IsLocked()) {
+                return;
+            }
             lv_obj_add_flag(display->notification_label_, LV_OBJ_FLAG_HIDDEN);
             lv_obj_remove_flag(display->status_label_, LV_OBJ_FLAG_HIDDEN);
         },
@@ -74,6 +77,9 @@ void LvglDisplay::SetStatus(const char* status) {
         ESP_LOGW(TAG, "SetStatus('%s') called before SetupUI() - message will be lost!", status);
     }
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return;
+    }
     if (status_label_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG, "SetStatus('%s') failed: status_label_ is nullptr (SetupUI() was called but label not created)", status);
@@ -96,6 +102,9 @@ void LvglDisplay::ShowNotification(const char* notification, int duration_ms) {
         ESP_LOGW(TAG, "ShowNotification('%s') called before SetupUI() - message will be lost!", notification);
     }
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return;
+    }
     if (notification_label_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG, "ShowNotification('%s') failed: notification_label_ is nullptr (SetupUI() was called but label not created)", notification);
@@ -118,6 +127,9 @@ void LvglDisplay::UpdateStatusBar(bool update_all) {
     // Update mute icon
     {
         DisplayLockGuard lock(this);
+        if (!lock.IsLocked()) {
+            return;
+        }
         if (mute_label_ == nullptr) {
             return;
         }
@@ -149,7 +161,9 @@ void LvglDisplay::UpdateStatusBar(bool update_all) {
         }
     }
 
-    esp_pm_lock_acquire(pm_lock_);
+    if (pm_lock_ != nullptr) {
+        esp_pm_lock_acquire(pm_lock_);
+    }
     // Update battery icon
     int battery_level;
     bool charging, discharging;
@@ -169,25 +183,27 @@ void LvglDisplay::UpdateStatusBar(bool update_all) {
             icon = levels[battery_level / 20];
         }
         DisplayLockGuard lock(this);
-        if (battery_label_ != nullptr && battery_icon_ != icon) {
-            battery_icon_ = icon;
-            lv_label_set_text(battery_label_, battery_icon_);
-        }
+        if (lock.IsLocked()) {
+            if (battery_label_ != nullptr && battery_icon_ != icon) {
+                battery_icon_ = icon;
+                lv_label_set_text(battery_label_, battery_icon_);
+            }
 
-        // Check low battery popup only when clock tick event is triggered
-        // Because when initializing, the battery level is not ready yet.
-        if (low_battery_popup_ != nullptr && !update_all) {
-            if (strcmp(icon, FONT_AWESOME_BATTERY_EMPTY) == 0 && discharging) {
-                if (lv_obj_has_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN)) { // Show if low battery popup is hidden
-                    lv_obj_remove_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
-                    app.Schedule([&app]() {
-                        app.PlaySound(Lang::Sounds::OGG_LOW_BATTERY);
-                    });
-                }
-            } else {
-                // Hide the low battery popup when the battery is not empty
-                if (!lv_obj_has_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN)) { // Hide if low battery popup is shown
-                    lv_obj_add_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
+            // Check low battery popup only when clock tick event is triggered
+            // Because when initializing, the battery level is not ready yet.
+            if (low_battery_popup_ != nullptr && !update_all) {
+                if (strcmp(icon, FONT_AWESOME_BATTERY_EMPTY) == 0 && discharging) {
+                    if (lv_obj_has_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN)) { // Show if low battery popup is hidden
+                        lv_obj_remove_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
+                        app.Schedule([&app]() {
+                            app.PlaySound(Lang::Sounds::OGG_LOW_BATTERY);
+                        });
+                    }
+                } else {
+                    // Hide the low battery popup when the battery is not empty
+                    if (!lv_obj_has_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN)) { // Hide if low battery popup is shown
+                        lv_obj_add_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
+                    }
                 }
             }
         }
@@ -209,13 +225,17 @@ void LvglDisplay::UpdateStatusBar(bool update_all) {
             icon = board.GetNetworkStateIcon();
             if (network_label_ != nullptr && icon != nullptr && network_icon_ != icon) {
                 DisplayLockGuard lock(this);
-                network_icon_ = icon;
-                lv_label_set_text(network_label_, network_icon_);
+                if (lock.IsLocked()) {
+                    network_icon_ = icon;
+                    lv_label_set_text(network_label_, network_icon_);
+                }
             }
         }
     }
 
-    esp_pm_lock_release(pm_lock_);
+    if (pm_lock_ != nullptr) {
+        esp_pm_lock_release(pm_lock_);
+    }
 }
 
 void LvglDisplay::SetPreviewImage(std::unique_ptr<LvglImage> image) {
@@ -234,6 +254,9 @@ void LvglDisplay::SetPowerSaveMode(bool on) {
 bool LvglDisplay::SnapshotToJpeg(std::string& jpeg_data, int quality) {
 #if CONFIG_LV_USE_SNAPSHOT
     DisplayLockGuard lock(this);
+    if (!lock.IsLocked()) {
+        return false;
+    }
 
     lv_obj_t* screen = lv_screen_active();
     lv_draw_buf_t* draw_buffer = lv_snapshot_take(screen, LV_COLOR_FORMAT_RGB565);
