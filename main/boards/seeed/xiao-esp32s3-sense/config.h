@@ -113,12 +113,12 @@
 #define ENV_PERIODIC_REPORT_ENABLE 1
 #endif
 #define ENV_PERIODIC_REPORT_INTERVAL_MS (60LL * 1000LL)
-#define ENV_PERIODIC_REPORT_URL "http://107.175.236.116:8001/api/report"
-#define ENV_PERIODIC_REPORT_AUTH_BEARER "test-123456"
+#define ENV_PERIODIC_REPORT_URL ""
+#define ENV_PERIODIC_REPORT_AUTH_BEARER ""
 #define ENV_PERIODIC_REPORT_DEVICE_ID ""
 
 // Optional camera explain endpoint fallback (used when cloud capability does not provide vision URL).
-#define CAMERA_EXPLAIN_URL "http://107.175.236.116:8001/api/vision"
-#define CAMERA_EXPLAIN_AUTH_BEARER "test-123456"
+#define CAMERA_EXPLAIN_URL ""
+#define CAMERA_EXPLAIN_AUTH_BEARER ""
 
 #endif // _BOARD_CONFIG_H_

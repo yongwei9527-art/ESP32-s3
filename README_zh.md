@@ -1,169 +1,298 @@
-# An MCP-based Chatbot
+# Heisell Voice
 
-（中文 | [English](README.md) | [日本語](README_ja.md)）
+基于 Xiaozhi ESP32 项目定制的 ESP32 AI 语音助手固件。它可以把支持的 ESP32 开发板变成一个可语音交互的智能设备，支持唤醒词、语音对话、屏幕显示、摄像头、传感器和设备端控制能力。
 
-## 介绍
+[English](README.md) | [日本語](README_ja.md)
 
-👉 [人类：给 AI 装摄像头 vs AI：当场发现主人三天没洗头【bilibili】](https://www.bilibili.com/video/BV1bpjgzKEhd/)
+## 这个项目能做什么
 
-👉 [手工打造你的 AI 女友，新手入门教程【bilibili】](https://www.bilibili.com/video/BV1XnmFYLEJN/)
+- 通过 Xiaozhi 协议接入大模型语音交互
+- 使用 ESP-SR 实现离线语音唤醒
+- 支持流式 ASR + LLM + TTS 语音对话
+- 支持 OPUS 音频编解码
+- 支持 Wi-Fi 网络和 ML307 / EC801E Cat.1 4G 网络
+- 支持 WebSocket 或 MQTT + UDP 通信协议
+- 支持 OLED / LCD 状态显示和表情显示
+- 支持电量显示和电源管理，具体取决于开发板
+- 支持 3D Speaker 声纹识别能力
+- 支持设备端 MCP 控制扬声器、灯光、电机、GPIO 等硬件动作
+- 支持云端 MCP 扩展智能家居、桌面操作、知识搜索、邮件等能力
+- 支持自定义唤醒词、字体、表情和聊天背景资源
+- 支持多语言设备界面，包括中文、英文、日文、韩文、德文、法文、西班牙文等
 
-小智 AI 聊天机器人作为一个语音交互入口，利用 Qwen / DeepSeek 等大模型的 AI 能力，通过 MCP 协议实现多端控制。
+## 支持硬件
 
-<img src="docs/mcp-based-graph.jpg" alt="通过MCP控制万物" width="320">
+本固件支持多种 ESP32 系列芯片和开发板，包括 ESP32、ESP32-C3、ESP32-C5、ESP32-C6、ESP32-S3、ESP32-P4 等。
 
-### 版本说明
+常见支持类型：
 
-当前 v2 版本与 v1 版本分区表不兼容，所以无法从 v1 版本通过 OTA 升级到 v2 版本。分区表说明参见 [partitions/v2/README.md](partitions/v2/README.md)。
+- 面包板 DIY ESP32 / ESP32-S3 语音助手
+- 带麦克风、扬声器、显示屏的 ESP32-S3 开发板
+- ESP32-C3 小型语音设备
+- M5Stack CoreS3 / AtomS3R 类设备
+- ESP-BOX 系列开发板
+- Waveshare ESP32 显示屏开发板
+- Seeed / SenseCAP 类 ESP32-S3 设备
+- 通过 `main/boards/` 自定义配置的开发板
 
-使用 v1 版本的所有硬件，可以通过手动烧录固件来升级到 v2 版本。
+自定义硬件可以参考 `main/boards/` 下的板级配置，以及 `docs/custom-board_zh.md` 自定义开发板文档。
 
-v1 的稳定版本为 1.9.2，可以通过 `git checkout v1` 来切换到 v1 版本，该分支会持续维护到 2026 年 2 月。
+## 工作流程
 
-### 已实现功能
+```text
+用户语音
+   ↓
+麦克风 + 唤醒词检测
+   ↓
+ESP32 固件
+   ↓
+WebSocket 或 MQTT + UDP
+   ↓
+Xiaozhi 服务 / AI 模型服务
+   ↓
+TTS 语音回复
+   ↓
+扬声器 + 屏幕 + 设备动作
+```
 
-- Wi-Fi / ML307 Cat.1 4G
-- 离线语音唤醒 [ESP-SR](https://github.com/espressif/esp-sr)
-- 支持两种通信协议（[Websocket](docs/websocket_zh.md) 或 MQTT+UDP）
-- 采用 OPUS 音频编解码
-- 基于流式 ASR + LLM + TTS 架构的语音交互
-- 声纹识别，识别当前说话人的身份 [3D Speaker](https://github.com/modelscope/3D-Speaker)
-- OLED / LCD 显示屏，支持表情显示
-- 电量显示与电源管理
-- 支持多语言（中文、英文、日文）
-- 支持 ESP32-C3、ESP32-S3、ESP32-P4 芯片平台
-- 通过设备端 MCP 实现设备控制（音量、灯光、电机、GPIO 等）
-- 通过云端 MCP 扩展大模型能力（智能家居控制、PC桌面操作、知识搜索、邮件收发等）
-- 自定义唤醒词、字体、表情与聊天背景，支持网页端在线修改 ([自定义Assets生成器](https://github.com/78/xiaozhi-assets-generator))
+设备会采集语音输入，将音频发送到配置好的 Xiaozhi 服务，接收 AI 回复，播放语音，更新屏幕，并可以执行设备端 MCP 指令。
 
-## 硬件
+## 项目结构
 
-### 面包板手工制作实践
+```text
+.
+├── main/                  主固件代码和开发板配置
+├── components/            项目组件
+├── managed_components/    ESP-IDF 托管依赖
+├── docs/                  协议、开发板和开发文档
+├── partitions/            分区表配置
+├── assets/                可选 UI 和语音助手资源
+├── CMakeLists.txt         ESP-IDF 项目入口
+├── sdkconfig.defaults*    不同 ESP32 目标的默认配置
+└── README.md              项目说明
+```
 
-详见飞书文档教程：
+## 环境要求
 
-👉 [《小智 AI 聊天机器人百科全书》](https://ccnphfhqs21z.feishu.cn/wiki/F5krwD16viZoF0kKkvDcrZNYnhb?from=from_copylink)
+- ESP-IDF 5.4 或以上版本
+- ESP-IDF 所需 Python 环境
+- 支持的 ESP32 系列开发板
+- 用于烧录和串口监视的 USB 数据线
+- Wi-Fi 或受支持的 4G 模块，取决于开发板
+- Xiaozhi 服务或兼容的自部署服务
 
-面包板效果图如下：
+推荐使用 Linux 编译，速度更快；Windows 和 macOS 也可以通过 ESP-IDF 使用。
 
-![面包板效果图](docs/v1/wiring2.jpg)
+## 快速开始
 
-### 支持 70 多个开源硬件（仅展示部分）
+### 1. 安装 ESP-IDF
 
-- <a href="https://oshwhub.com/li-chuang-kai-fa-ban/li-chuang-shi-zhan-pai-esp32-s3-kai-fa-ban" target="_blank" title="立创·实战派 ESP32-S3 开发板">立创·实战派 ESP32-S3 开发板</a>
-- <a href="https://github.com/espressif/esp-box" target="_blank" title="乐鑫 ESP32-S3-BOX3">乐鑫 ESP32-S3-BOX3</a>
-- <a href="https://docs.m5stack.com/zh_CN/core/CoreS3" target="_blank" title="M5Stack CoreS3">M5Stack CoreS3</a>
-- <a href="https://docs.m5stack.com/en/atom/Atomic%20Echo%20Base" target="_blank" title="AtomS3R + Echo Base">M5Stack AtomS3R + Echo Base</a>
-- <a href="https://gf.bilibili.com/item/detail/1108782064" target="_blank" title="神奇按钮 2.4">神奇按钮 2.4</a>
-- <a href="https://www.waveshare.net/shop/ESP32-S3-Touch-AMOLED-1.8.htm" target="_blank" title="微雪电子 ESP32-S3-Touch-AMOLED-1.8">微雪电子 ESP32-S3-Touch-AMOLED-1.8</a>
-- <a href="https://github.com/Xinyuan-LilyGO/T-Circle-S3" target="_blank" title="LILYGO T-Circle-S3">LILYGO T-Circle-S3</a>
-- <a href="https://oshwhub.com/tenclass01/xmini_c3" target="_blank" title="虾哥 Mini C3">虾哥 Mini C3</a>
-- <a href="https://oshwhub.com/movecall/cuican-ai-pendant-lights-up-y" target="_blank" title="Movecall CuiCan ESP32S3">璀璨·AI 吊坠</a>
-- <a href="https://github.com/WMnologo/xingzhi-ai" target="_blank" title="无名科技Nologo-星智-1.54">无名科技 Nologo-星智-1.54TFT</a>
-- <a href="https://www.seeedstudio.com/SenseCAP-Watcher-W1-A-p-5979.html" target="_blank" title="SenseCAP Watcher">SenseCAP Watcher</a>
-- <a href="https://www.bilibili.com/video/BV1BHJtz6E2S/" target="_blank" title="ESP-HI 超低成本机器狗">ESP-HI 超低成本机器狗</a>
+安装 ESP-IDF 5.4 或以上版本，并确保终端已经加载 ESP-IDF 环境。
 
-<div style="display: flex; justify-content: space-between;">
-  <a href="docs/v1/lichuang-s3.jpg" target="_blank" title="立创·实战派 ESP32-S3 开发板">
-    <img src="docs/v1/lichuang-s3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/espbox3.jpg" target="_blank" title="乐鑫 ESP32-S3-BOX3">
-    <img src="docs/v1/espbox3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/m5cores3.jpg" target="_blank" title="M5Stack CoreS3">
-    <img src="docs/v1/m5cores3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/atoms3r.jpg" target="_blank" title="AtomS3R + Echo Base">
-    <img src="docs/v1/atoms3r.jpg" width="240" />
-  </a>
-  <a href="docs/v1/magiclick.jpg" target="_blank" title="神奇按钮 2.4">
-    <img src="docs/v1/magiclick.jpg" width="240" />
-  </a>
-  <a href="docs/v1/waveshare.jpg" target="_blank" title="微雪电子 ESP32-S3-Touch-AMOLED-1.8">
-    <img src="docs/v1/waveshare.jpg" width="240" />
-  </a>
-  <a href="docs/v1/lilygo-t-circle-s3.jpg" target="_blank" title="LILYGO T-Circle-S3">
-    <img src="docs/v1/lilygo-t-circle-s3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/xmini-c3.jpg" target="_blank" title="虾哥 Mini C3">
-    <img src="docs/v1/xmini-c3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/movecall-cuican-esp32s3.jpg" target="_blank" title="CuiCan">
-    <img src="docs/v1/movecall-cuican-esp32s3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/wmnologo_xingzhi_1.54.jpg" target="_blank" title="无名科技Nologo-星智-1.54">
-    <img src="docs/v1/wmnologo_xingzhi_1.54.jpg" width="240" />
-  </a>
-  <a href="docs/v1/sensecap_watcher.jpg" target="_blank" title="SenseCAP Watcher">
-    <img src="docs/v1/sensecap_watcher.jpg" width="240" />
-  </a>
-  <a href="docs/v1/esp-hi.jpg" target="_blank" title="ESP-HI 超低成本机器狗">
-    <img src="docs/v1/esp-hi.jpg" width="240" />
-  </a>
-</div>
+可以使用：
 
-## 软件
+- ESP-IDF 命令行工具
+- VS Code + ESP-IDF 插件
+- Cursor + ESP-IDF 插件
 
-### 固件烧录
+### 2. 克隆仓库
 
-新手第一次操作建议先不要搭建开发环境，直接使用免开发环境烧录的固件。
+```bash
+git clone <你的仓库地址>
+cd xiaozhi_full
+```
 
-固件默认接入 [xiaozhi.me](https://xiaozhi.me) 官方服务器，个人用户注册账号可以免费使用 Qwen 实时模型。
+上传到你自己的 GitHub 后，把 `<你的仓库地址>` 替换成你的仓库链接。
 
-👉 [新手烧录固件教程](https://ccnphfhqs21z.feishu.cn/wiki/Zpz4wXBtdimBrLk25WdcXzxcnNS)
+### 3. 选择目标芯片
 
-### 开发环境
+根据你的开发板选择对应芯片。
 
-- Cursor 或 VSCode
-- 安装 ESP-IDF 插件，选择 SDK 版本 5.4 或以上
-- Linux 比 Windows 更好，编译速度快，也免去驱动问题的困扰
-- 本项目使用 Google C++ 代码风格，提交代码时请确保符合规范
+例如 ESP32-S3：
 
-### 开发者文档
+```bash
+idf.py set-target esp32s3
+```
 
-- [自定义开发板指南](docs/custom-board_zh.md) - 学习如何为小智 AI 创建自定义开发板
-- [MCP 协议物联网控制用法说明](docs/mcp-usage_zh.md) - 了解如何通过 MCP 协议控制物联网设备
-- [MCP 协议交互流程](docs/mcp-protocol_zh.md) - 设备端 MCP 协议的实现方式
-- [MQTT + UDP 混合通信协议文档](docs/mqtt-udp_zh.md)
-- [一份详细的 WebSocket 通信协议文档](docs/websocket_zh.md)
+其他可选目标：
 
-## 大模型配置
+```bash
+idf.py set-target esp32
+idf.py set-target esp32c3
+idf.py set-target esp32c5
+idf.py set-target esp32c6
+idf.py set-target esp32p4
+```
 
-如果你已经拥有一个小智 AI 聊天机器人设备，并且已接入官方服务器，可以登录 [xiaozhi.me](https://xiaozhi.me) 控制台进行配置。
+### 4. 配置开发板
 
-👉 [后台操作视频教程（旧版界面）](https://www.bilibili.com/video/BV1jUCUY2EKM/)
+打开 ESP-IDF 配置菜单：
 
-## 相关开源项目
+```bash
+idf.py menuconfig
+```
 
-在个人电脑上部署服务器，可以参考以下第三方开源的项目：
+然后配置：
 
-- [xinnan-tech/xiaozhi-esp32-server](https://github.com/xinnan-tech/xiaozhi-esp32-server) Python 服务器
-- [joey-zhou/xiaozhi-esp32-server-java](https://github.com/joey-zhou/xiaozhi-esp32-server-java) Java 服务器
-- [AnimeAIChat/xiaozhi-server-go](https://github.com/AnimeAIChat/xiaozhi-server-go) Golang 服务器
-- [hackers365/xiaozhi-esp32-server-golang](https://github.com/hackers365/xiaozhi-esp32-server-golang) Golang 服务器
+```text
+Xiaozhi Assistant
+├── Board Type
+├── Default Language
+├── Flash Assets
+└── Default OTA URL
+```
 
-使用小智通信协议的第三方客户端项目：
+选择与你硬件匹配的开发板类型。如果使用自定义硬件，可以在 `main/boards/` 下创建或修改板级配置。
 
-- [huangjunsen0406/py-xiaozhi](https://github.com/huangjunsen0406/py-xiaozhi) Python 客户端
-- [TOM88812/xiaozhi-android-client](https://github.com/TOM88812/xiaozhi-android-client) Android 客户端
-- [100askTeam/xiaozhi-linux](http://github.com/100askTeam/xiaozhi-linux) 百问科技提供的 Linux 客户端
-- [78/xiaozhi-sf32](https://github.com/78/xiaozhi-sf32) 思澈科技的蓝牙芯片固件
-- [QuecPython/solution-xiaozhiAI](https://github.com/QuecPython/solution-xiaozhiAI) 移远提供的 QuecPython 固件
+### 5. 编译固件
 
-## 关于项目
+```bash
+idf.py build
+```
 
-这是一个由虾哥开源的 ESP32 项目，以 MIT 许可证发布，允许任何人免费使用，修改或用于商业用途。
+### 6. 烧录设备
 
-我们希望通过这个项目，能够帮助大家了解 AI 硬件开发，将当下飞速发展的大语言模型应用到实际的硬件设备中。
+连接开发板 USB，然后烧录：
 
-如果你有任何想法或建议，请随时提出 Issues 或加入 [Discord](https://discord.gg/C759fGMBcZ) 或 QQ 群：1011329060
+```bash
+idf.py -p <PORT> flash
+```
 
-## Star History
+示例：
 
-<a href="https://star-history.com/#78/xiaozhi-esp32&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=78/xiaozhi-esp32&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=78/xiaozhi-esp32&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=78/xiaozhi-esp32&type=Date" />
- </picture>
-</a>
+```bash
+idf.py -p COM3 flash
+idf.py -p /dev/ttyUSB0 flash
+```
+
+### 7. 打开串口监视器
+
+```bash
+idf.py -p <PORT> monitor
+```
+
+退出串口监视器：
+
+```text
+Ctrl + ]
+```
+
+## 设备使用流程
+
+烧录完成后：
+
+1. 给设备上电。
+2. 连接 Wi-Fi，或配置支持的 4G 模块。
+3. 在 Xiaozhi 服务中注册或配置设备。
+4. 测试唤醒词。
+5. 对设备说话，确认语音播放、屏幕显示和设备动作是否正常。
+
+## 自定义内容
+
+可以根据硬件和需求自定义：
+
+- 开发板引脚映射
+- 音频 Codec 配置
+- 显示屏驱动和布局
+- 默认语言
+- 唤醒词资源
+- 字体和表情资源
+- 通信协议
+- 设备端 MCP 指令
+- OTA 服务器地址
+
+常用位置：
+
+```text
+main/boards/                 开发板配置
+auto-generated sdkconfig     menuconfig 生成配置
+main/Kconfig.projbuild       menuconfig 选项
+assets/                      自定义资源
+partitions/                  分区表
+docs/custom-board_zh.md      自定义开发板指南
+docs/websocket_zh.md         WebSocket 协议
+docs/mqtt-udp_zh.md          MQTT + UDP 协议
+docs/mcp-protocol_zh.md      设备端 MCP 协议
+docs/mcp-usage_zh.md         MCP 使用说明
+```
+
+## Seeed XIAO ESP32S3 Sense 定制板
+
+本仓库包含 Seeed XIAO ESP32S3 Sense 的定制板级配置：
+
+```text
+main/boards/seeed/xiao-esp32s3-sense/
+```
+
+该配置支持：
+
+- XIAO ESP32S3 Sense
+- 板载 PDM 麦克风
+- OV2640 摄像头
+- SSD1306 OLED 显示屏
+- MAX98357A I2S 功放和扬声器
+- Grove PIR 人体感应
+- Grove HCHO 甲醛模拟传感器
+- 可选 BME680 环境传感器
+- 环境数据周期上报
+- 摄像头解释接口占位配置
+
+详细说明见：
+
+```text
+main/boards/seeed/xiao-esp32s3-sense/README.md
+```
+
+公开仓库中已将上报服务地址和 token 留空。使用时请在本地 `config.h` 中配置自己的服务地址，不要把私有 token 上传到公开仓库。
+
+## GitHub 上传注意事项
+
+上传 GitHub 前，避免提交以下生成文件或本地配置：
+
+```text
+build/
+sdkconfig
+sdkconfig.old
+dependencies.lock
+.vscode/
+.env
+releases/
+*.bin
+*.zip
+```
+
+这些内容已经在项目 `.gitignore` 中处理。
+
+推荐保留：
+
+```text
+README.md
+README_zh.md
+README_ja.md
+LICENSE
+CMakeLists.txt
+sdkconfig.defaults*
+main/
+components/
+managed_components/
+docs/
+partitions/
+.gitattributes
+.gitignore
+```
+
+## 文档
+
+- [自定义开发板指南](docs/custom-board_zh.md)
+- [MCP 使用说明](docs/mcp-usage_zh.md)
+- [MCP 协议](docs/mcp-protocol_zh.md)
+- [MQTT + UDP 协议](docs/mqtt-udp_zh.md)
+- [WebSocket 协议](docs/websocket_zh.md)
+
+## 许可证
+
+本项目遵循仓库中的许可证。详情见 [LICENSE](LICENSE)。
+
+## 致谢
+
+本固件基于开源 Xiaozhi ESP32 项目和相关 ESP-IDF 组件定制，适合用于 ESP32 AI 硬件学习、自定义开发和个人语音助手设备制作。
