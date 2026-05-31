@@ -2,7 +2,7 @@
 
 基于 Xiaozhi ESP32 项目定制的 ESP32 AI 语音助手固件。它可以把支持的 ESP32 开发板变成一个可语音交互的智能设备，支持唤醒词、语音对话、屏幕显示、摄像头、传感器和设备端控制能力。
 
-[English](README.md) | [日本語](README_ja.md)
+[English](README.md)
 
 ## 这个项目能做什么
 
@@ -18,7 +18,7 @@
 - 支持设备端 MCP 控制扬声器、灯光、电机、GPIO 等硬件动作
 - 支持云端 MCP 扩展智能家居、桌面操作、知识搜索、邮件等能力
 - 支持自定义唤醒词、字体、表情和聊天背景资源
-- 支持多语言设备界面，包括中文、英文、日文、韩文、德文、法文、西班牙文等
+- 支持多语言设备界面，本仓库文档重点保留中文和英文
 
 ## 支持硬件
 
@@ -332,7 +332,6 @@ releases/
 ```text
 README.md
 README_zh.md
-README_ja.md
 LICENSE
 CMakeLists.txt
 sdkconfig.defaults*

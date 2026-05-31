@@ -2,7 +2,7 @@
 
 An ESP32-based AI voice assistant firmware built on the Xiaozhi ESP32 project. It turns supported ESP32 development boards into an interactive voice device with wake word detection, speech conversation, display output, and device-side control capabilities.
 
-[中文](README_zh.md) | [日本語](README_ja.md)
+[中文](README_zh.md)
 
 ## What It Can Do
 
@@ -18,7 +18,7 @@ An ESP32-based AI voice assistant firmware built on the Xiaozhi ESP32 project. I
 - Device-side MCP control for speaker, LED, motor, GPIO, and other hardware actions
 - Cloud-side MCP extension for smart home control, desktop operation, knowledge search, email, and more
 - Custom wake words, fonts, emojis, and chat backgrounds through asset customization
-- Multi-language device UI support, including Chinese, English, Japanese, Korean, German, French, Spanish, and more
+- Multi-language device UI support, focused on Chinese and English in this repository
 
 ## Supported Hardware
 
@@ -301,7 +301,6 @@ Recommended files to keep:
 ```text
 README.md
 README_zh.md
-README_ja.md
 LICENSE
 CMakeLists.txt
 sdkconfig.defaults*
